@@ -1,0 +1,6 @@
+{
+  "name": "MEVO TRADE COPIER",
+  "description": "Institutional trade copier suite with multi-pool master aggregation, FIX 4.4 session management, sub-millisecond routing telemetry, risk kill-switches, and live market charts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
