@@ -22,6 +22,7 @@ interface AiAgentControlViewProps {
   state: AppState;
   agents: AgentConfig[];
   selectedAgentId?: AgentId;
+  onSelectAgentContext?: (id: AgentId) => void;
   onUpdateAgentConfig: (id: AgentId, patch: Partial<AgentConfig>) => void;
   onSaveNotification?: (msg: string) => void;
 }
@@ -30,10 +31,26 @@ export const AiAgentControlView: React.FC<AiAgentControlViewProps> = ({
   state,
   agents,
   selectedAgentId = 'risk-manager',
+  onSelectAgentContext,
   onUpdateAgentConfig,
   onSaveNotification,
 }) => {
   const [activeId, setActiveId] = useState<AgentId>(selectedAgentId);
+
+  React.useEffect(() => {
+    setActiveId(selectedAgentId);
+    const target = agents.find((a) => a.id === selectedAgentId);
+    if (target) {
+      setFormModel(target.model);
+      setFormAutonomy(target.autonomyLevel);
+      setFormInstructions(target.instructions);
+      setFormBudgetCap(target.budgetCapUsd);
+      setFormScope(target.monitoringScope);
+      setFormFreq(target.analysisFrequency);
+      setFormAlert(target.alertThreshold);
+      setFormEnabled(target.enabled);
+    }
+  }, [selectedAgentId, agents]);
 
   const activeAgent = agents.find((a) => a.id === activeId) || agents[0];
 
@@ -49,6 +66,7 @@ export const AiAgentControlView: React.FC<AiAgentControlViewProps> = ({
   // Sync form when activeId changes
   const handleSelectAgent = (id: AgentId) => {
     setActiveId(id);
+    onSelectAgentContext?.(id);
     const target = agents.find((a) => a.id === id) || agents[0];
     setFormModel(target.model);
     setFormAutonomy(target.autonomyLevel);

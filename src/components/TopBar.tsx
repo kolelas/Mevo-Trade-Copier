@@ -312,12 +312,12 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenMevo}
             title="Open MEVO AI Operations Intelligence (Ctrl/Cmd + J)"
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#141a29] hover:bg-amber-500/15 border border-amber-500/45 text-xs font-semibold text-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#0c1424] hover:bg-cyan-500/15 border border-cyan-500/40 text-xs font-semibold text-cyan-300 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-sm shadow-cyan-500/10"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
             <span>MEVO AI</span>
             {mevoAlertCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[#090e1a] font-mono-num text-[10px] font-bold leading-none">
+              <span className="px-1.5 py-0.5 rounded bg-cyan-400 text-[#090e1a] font-mono-num text-[10px] font-bold leading-none">
                 {mevoAlertCount}
               </span>
             )}

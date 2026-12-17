@@ -14,6 +14,7 @@ import type { MasterWorkspaceTab } from './components/MasterAccountWorkspace';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import type { GlobalSearchHit } from './utils/smartSearch';
+import type { LiveChatContext } from './utils/mevoContextBriefing';
 import {
   LiveExecutionFeedView,
   LiveOverviewView,
@@ -119,6 +120,11 @@ export default function App() {
   const [modal, setModal] = useState<ActiveModal>(null);
   const [inspectTarget, setInspectTarget] = useState<InspectionTarget>(null);
   const [mevoOpen, setMevoOpen] = useState(false);
+  const [mevoMinimized, setMevoMinimized] = useState(false);
+  const [selectedAiAgentId, setSelectedAiAgentId] = useState<AgentId>('execution');
+  const [inspectedRecommendation, setInspectedRecommendation] = useState<Recommendation | null>(
+    null
+  );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [selectedMasterWorkspaceId, setSelectedMasterWorkspaceId] = useState<string | null>(null);
   const [requestedWorkspaceTab, setRequestedWorkspaceTab] = useState<
@@ -170,16 +176,29 @@ export default function App() {
     );
   }, []);
 
+  const openMevoChat = useCallback(() => {
+    setMevoMinimized(false);
+    setMevoOpen(true);
+  }, []);
+
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault();
-        setMevoOpen((o) => !o);
+        if (mevoOpen && mevoMinimized) {
+          setMevoMinimized(false);
+        } else {
+          setMevoOpen((o) => {
+            const next = !o;
+            if (next) setMevoMinimized(false);
+            return next;
+          });
+        }
       }
     };
     window.addEventListener('keydown', onShortcut);
     return () => window.removeEventListener('keydown', onShortcut);
-  }, []);
+  }, [mevoOpen, mevoMinimized]);
 
   const showToast = useCallback((message: string, type: ToastMessage['type'] = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -284,6 +303,97 @@ export default function App() {
     });
   }, [state.masterAccounts, state.searchQuery, state.filters]);
 
+  const liveContext = useMemo<LiveChatContext>(() => {
+    const sec = NAV_SECTIONS.find((s) => s.id === state.activeSection);
+    const sub = sec?.items.find((i) => i.id === state.activeSubView);
+    const moduleLabel = sec?.label ?? state.activeSection;
+    const subViewLabel = sub?.label ?? state.activeSubView;
+
+    if (inspectedRecommendation) {
+      return {
+        key: `${state.activeSection}:${state.activeSubView}:rec:${inspectedRecommendation.id}`,
+        moduleId: state.activeSection,
+        moduleLabel,
+        subViewId: state.activeSubView,
+        subViewLabel,
+        focusType: 'recommendation',
+        focusId: inspectedRecommendation.id,
+        focusTitle: inspectedRecommendation.id,
+      };
+    }
+
+    if (
+      state.activeSection === 'ai-agent-platform' &&
+      (state.activeSubView === 'ai-control' || state.activeSubView === 'ai-chat')
+    ) {
+      const focusedAgent = aiAgents.find((a) => a.id === selectedAiAgentId);
+      return {
+        key: `${state.activeSection}:${state.activeSubView}:agent:${selectedAiAgentId}`,
+        moduleId: state.activeSection,
+        moduleLabel,
+        subViewId: state.activeSubView,
+        subViewLabel,
+        focusType: 'agent',
+        focusId: selectedAiAgentId,
+        focusTitle: focusedAgent?.name ?? selectedAiAgentId,
+      };
+    }
+
+    if (selectedMasterWorkspaceId) {
+      const master = state.masterAccounts.find((m) => m.id === selectedMasterWorkspaceId);
+      return {
+        key: `${state.activeSection}:${state.activeSubView}:master:${selectedMasterWorkspaceId}`,
+        moduleId: state.activeSection,
+        moduleLabel,
+        subViewId: state.activeSubView,
+        subViewLabel,
+        focusType: 'master',
+        focusId: selectedMasterWorkspaceId,
+        focusTitle: master ? `${master.id} (${master.name})` : selectedMasterWorkspaceId,
+      };
+    }
+
+    if (inspectTarget) {
+      const inspectId =
+        'id' in inspectTarget
+          ? String(inspectTarget.id)
+          : 'tradeId' in inspectTarget
+            ? inspectTarget.tradeId
+            : 'key' in inspectTarget
+              ? inspectTarget.key
+              : inspectTarget.type;
+      return {
+        key: `${state.activeSection}:${state.activeSubView}:inspect:${inspectTarget.type}:${inspectId}`,
+        moduleId: state.activeSection,
+        moduleLabel,
+        subViewId: state.activeSubView,
+        subViewLabel,
+        focusType: 'inspect',
+        focusId: inspectId,
+        focusTitle: `${inspectTarget.type}: ${inspectId}`,
+      };
+    }
+
+    return {
+      key: `${state.activeSection}:${state.activeSubView}`,
+      moduleId: state.activeSection,
+      moduleLabel,
+      subViewId: state.activeSubView,
+      subViewLabel,
+      focusType: state.activeSection === 'ai-agent-platform' ? 'ai-tab' : 'module',
+      focusTitle: subViewLabel,
+    };
+  }, [
+    state.activeSection,
+    state.activeSubView,
+    state.masterAccounts,
+    inspectedRecommendation,
+    selectedAiAgentId,
+    aiAgents,
+    selectedMasterWorkspaceId,
+    inspectTarget,
+  ]);
+
   const handleToggleGroup = (sectionId: SectionId) => {
     updateState((prev) => {
       const nextExpanded = !prev.expandedGroups[sectionId];
@@ -302,6 +412,7 @@ export default function App() {
     setSelectedMasterWorkspaceId(null);
     setRequestedWorkspaceTab(undefined);
     setRequestedWorkspaceTicket(undefined);
+    setInspectedRecommendation(null);
     updateState((prev) => ({
       ...prev,
       activeSection: sectionId,
@@ -320,6 +431,7 @@ export default function App() {
     if (typeof captureScrollY === 'number') {
       setMasterDirScrollY(captureScrollY);
     }
+    setInspectedRecommendation(null);
     setRequestedWorkspaceTab(tab);
     setRequestedWorkspaceTicket(ticket);
     setSelectedMasterWorkspaceId(masterId);
@@ -1551,8 +1663,10 @@ export default function App() {
             onAddAnalysisRun={handleAddAnalysisRun}
             onTriggerPipeline={handleTriggerPipeline}
             onApproveRecommendation={handleApproveRecommendation}
-            onOpenGlobalAiChat={() => setMevoOpen(true)}
+            onOpenGlobalAiChat={openMevoChat}
             onShowToast={showToast}
+            onSelectAgentContext={setSelectedAiAgentId}
+            onInspectRecommendation={setInspectedRecommendation}
           />
         );
 
@@ -1575,10 +1689,14 @@ export default function App() {
         onToggleGroup={handleToggleGroup}
         onSelectSubView={handleSelectSubView}
         onRequestReset={() => setModal({ type: 'reset-demo' })}
-        onOpenAiChat={() => setMevoOpen(true)}
+        onOpenAiChat={openMevoChat}
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div
+        className={`flex-1 flex flex-col min-w-0 transition-[padding] duration-300 ease-in-out ${
+          mevoOpen && !mevoMinimized ? 'lg:pr-[390px] xl:pr-[420px]' : ''
+        }`}
+      >
         <TopBar
           state={state}
           searchQuery={state.searchQuery}
@@ -1596,10 +1714,10 @@ export default function App() {
           onOpenEmergencyModal={() => setModal({ type: 'emergency' })}
           onSelectSubView={handleSelectSubView}
           onRearmSystem={handleRearmSystem}
-          onOpenMevo={() => setMevoOpen(true)}
+          onOpenMevo={openMevoChat}
         />
 
-        <main className="flex-1 p-4 lg:p-6 space-y-5 max-w-[1680px] w-full mx-auto">
+        <main className="flex-1 p-4 lg:p-6 space-y-5 max-w-[1680px] w-full mx-auto min-w-0 @container overflow-x-hidden">
           {renderWorkspace()}
         </main>
       </div>
@@ -2003,6 +2121,16 @@ export default function App() {
       <MevoAssistantDrawer
         open={mevoOpen}
         state={state}
+        selectedMasterId={selectedMasterWorkspaceId}
+        inspectTarget={inspectTarget}
+        liveContext={liveContext}
+        minimized={mevoMinimized}
+        onMinimizedChange={setMevoMinimized}
+        aiAgents={aiAgents}
+        aiRecommendations={aiRecommendations}
+        aiAnalysisRuns={aiAnalysisRuns}
+        aiPipelines={aiPipelines}
+        copierMetrics={copierMetrics}
         onClose={() => setMevoOpen(false)}
         onInspect={setInspectTarget}
         onSelectSubView={handleSelectSubView}
@@ -2011,7 +2139,11 @@ export default function App() {
       />
 
       {/* Toast Stack */}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+      <div
+        className={`fixed bottom-4 z-50 flex flex-col gap-2 pointer-events-none transition-all duration-300 ${
+          mevoOpen && !mevoMinimized ? 'right-4 lg:right-[406px] xl:right-[436px]' : 'right-4'
+        }`}
+      >
         {toasts.map((t) => {
           const styleMap = {
             success: 'border-emerald-500/50 bg-[#0d1f1c] text-emerald-300',
